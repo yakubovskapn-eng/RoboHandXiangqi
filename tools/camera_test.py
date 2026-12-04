@@ -3,9 +3,9 @@
 
 Кроки
   python tools/camera_test.py list
-  python tools/camera_test.py snap  --out start.jpg
-  python tools/camera_test.py corners start.jpg
-  python tools/camera_test.py check start.jpg
+  python tools/camera_test.py snap  --out frame.jpg
+  python tools/camera_test.py corners frame.jpg
+  python tools/camera_test.py check frame.jpg
   python tools/camera_test.py timing
   python tools/camera_test.py snap  --out after.jpg
   python tools/camera_test.py move  after.jpg --start start.jpg
@@ -287,7 +287,7 @@ def main() -> None:
     s.set_defaults(fn=cmd_move)
 
     args = p.parse_args()
-    if hasattr(args, "camera_config"):             
+    if hasattr(args, "camera_config"):
         cfg = load_settings(args.camera_config)
         for name in ("cam", "width", "height", "exposure"):
             if getattr(args, name, None) is None:

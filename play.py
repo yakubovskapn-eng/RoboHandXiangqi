@@ -107,6 +107,7 @@ def main():
     p.add_argument("--ip", default="192.168.1.6", help="IP контролера MG400")
     p.add_argument("--speed", type=int, default=10, help="швидкість руки, %% (для початку 10)")
     p.add_argument("--suction-do", type=int, default=1, help="номер виходу присоски")
+    p.add_argument("--buzzer-do", type=int, help="номер виходу зумера: пищить, коли настає хід людини")
     p.add_argument("--tool-do", action="store_true", help="присоска на виході інструмента (ToolDO)")
     args = p.parse_args()
 
@@ -123,9 +124,10 @@ def main():
         if args.arm == "live":
             input("УВАГА: рука рухатиметься. Зона вільна, рука біля перемикача POWER? "
                   "Enter, щоб продовжити, Ctrl+C щоб скасувати. ")
-            arm = DobotMG400(args.ip, suction_do=args.suction_do, speed_percent=args.speed, tool_do=args.tool_do)
+            arm = DobotMG400(args.ip, suction_do=args.suction_do, speed_percent=args.speed, tool_do=args.tool_do,
+                             buzzer_do=args.buzzer_do)
         else:
-            arm = DryRunArm()
+            arm = DryRunArm()       # у dry зумер лише друкується
         MOVER = Mover(arm, calib)
 
     try:
@@ -149,6 +151,8 @@ def main():
                     if game.robot_to_move:
                         robot_turn(game, args.camera)
                     else:
+                        if arm is not None:
+                            arm.beep()      # сигнал: ваш хід (рука вже зробила хід і камера його підтвердила)
                         human_turn(game, args.camera)
             except GameOver:
                 pass
