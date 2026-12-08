@@ -1,6 +1,4 @@
-"""
-Тести керування рукою на DryRunArm (без робота): координати й послідовність дій
-"""
+"""Тести керування рукою на DryRunArm (без робота): координати й послідовність дій."""
 import pytest
 
 from xiangqi_robot import Board, Move, parse_square
@@ -15,18 +13,18 @@ CAL = RobotCalibration(
 
 
 def test_corners_map_to_themselves():
-    assert CAL.square_xy((0, 0)) == pytest.approx((300, -120)) # a9
-    assert CAL.square_xy((0, 8)) == pytest.approx((300, 120)) # i9
-    assert CAL.square_xy((9, 8)) == pytest.approx((570, 120)) # i0
-    assert CAL.square_xy((9, 0)) == pytest.approx((570, -120)) # a0
+    assert CAL.square_xy((0, 0)) == pytest.approx((300, -120))     # a9
+    assert CAL.square_xy((0, 8)) == pytest.approx((300, 120))      # i9
+    assert CAL.square_xy((9, 8)) == pytest.approx((570, 120))      # i0
+    assert CAL.square_xy((9, 0)) == pytest.approx((570, -120))     # a0
 
 
 def test_neighbours_are_30mm_apart():
     x1, y1 = CAL.square_xy(parse_square("e2"))
     x2, y2 = CAL.square_xy(parse_square("e3"))
-    assert abs(x1 - x2) == pytest.approx(30) # сусідні ряди
+    assert abs(x1 - x2) == pytest.approx(30)        # сусідні ряди
     x3, y3 = CAL.square_xy(parse_square("f2"))
-    assert abs(y3 - y1) == pytest.approx(30) # сусідні колонки
+    assert abs(y3 - y1) == pytest.approx(30)        # сусідні колонки
 
 
 def test_quiet_move_sequence():
@@ -35,8 +33,10 @@ def test_quiet_move_sequence():
     kinds = [a[0] if a[0] == "suction" else "move" for a in arm.log]
     assert kinds.count("suction") == 2
     assert [a for a in arm.log if a[0] == "suction"] == [("suction", True), ("suction", False)]
+    # присоска вмикається внизу (z_board), а не в повітрі
     first_on = arm.log.index(("suction", True))
     assert arm.log[first_on - 1][3] == CAL.z_board
+    # між піднятою фігурою й новою клітинкою рух відбувається на безпечній висоті
     assert all(a[3] == CAL.z_safe for a in arm.log[first_on + 1: first_on + 3])
 
 
@@ -45,6 +45,7 @@ def test_capture_removes_piece_first():
     move = Move("c", parse_square("b7"), parse_square("b0"), "N")
     Mover(arm, CAL).play(move)
     moves = [a for a in arm.log if a[0] == "move"]
+    # перші 6 рухів (п’ятий опускає фігуру на «сміття»): взяти побиту фігуру з b0 і віднести на «сміття»
     b0 = CAL.square_xy(parse_square("b0"))
     assert moves[0][1:3] == pytest.approx(b0, abs=0.1)
     assert moves[4][1:3] == pytest.approx(CAL.discard, abs=0.1)
@@ -61,14 +62,14 @@ def test_bad_calibration_rejected():
 
 def test_z_safe_defaults_to_z_board_plus_lift():
     cal = RobotCalibration(corners=[(0, 0)] * 4, z_board=-29.0, discard=(0, 0))
-    assert cal.z_safe == 21.0  # -29 + 50
+    assert cal.z_safe == 21.0                       # -29 + 50
     cal = RobotCalibration(corners=[(0, 0)] * 4, z_board=-29.0, discard=(0, 0), lift=40.0)
     assert cal.z_safe == 11.0
     cal = RobotCalibration(corners=[(0, 0)] * 4, z_board=-29.0, discard=(0, 0), z_safe=30.0)
-    assert cal.z_safe == 30.0 # явне значення важливіше за lift
+    assert cal.z_safe == 30.0                       # явне значення важливіше за lift
 
 
-#DobotMG400 з підробленою бібліотекою dobot_api (без руки)
+# --- DobotMG400 з підробленою бібліотекою dobot_api (без справжнього робота) ---
 import sys
 import types as _types
 
@@ -88,7 +89,7 @@ def _install_fake_dobot_api(replies):
             self.ip, self.port = ip, port
             self.socket_dobot = FakeSocket()
 
-        def wait_reply(self):
+        def wait_reply(self):                      # як у справжній бібліотеці: сувора UTF-8
             return str(self.socket_dobot.recv(1024), encoding="utf-8")
 
         def close(self):
@@ -99,8 +100,8 @@ def _install_fake_dobot_api(replies):
         def EnableRobot(self): calls.append("EnableRobot")
         def DisableRobot(self): calls.append("DisableRobot")
         def SpeedFactor(self, v): calls.append(("SpeedFactor", v))
-        poses = []
-        idle = (5.0, 5.0, 5.0, 0.0)
+        poses = []                                # черга відповідей GetPose для тестів wait()
+        idle = (5.0, 5.0, 5.0, 0.0)               # що віддає GetPose, коли черга порожня
         def GetPose(self):
             p = self.poses.pop(0) if self.poses else self.idle
             return "{%f,%f,%f,%f,0.000000,0.000000}" % p
@@ -121,10 +122,10 @@ def test_mg400_survives_non_utf8_reply_and_never_disables_on_close():
     calls = _install_fake_dobot_api([b"\xa0\xb1 error text"])
     try:
         arm = DobotMG400(speed_percent=10, enable_wait_s=0)
-        arm.move_to(1, 2, 3, 4)
+        arm.move_to(1, 2, 3, 4)                    # раніше тут був UnicodeDecodeError
         assert ("MovL", 1, 2, 3, 4) in calls
-        assert arm.last_reply
-        arm.close()
+        assert arm.last_reply                      # відповідь збережена для діагностики
+        arm.close()                                # руку НЕ вимикаємо
         assert "DisableRobot" not in calls
         assert calls.index("EnableRobot") < calls.index(("MovL", 1, 2, 3, 4))
     finally:
@@ -161,7 +162,7 @@ def test_mg400_retries_connection_and_reports_clearly():
     sleep = _t.sleep
     _t.sleep = lambda s: None
     try:
-        DobotMG400(enable_wait_s=0)
+        DobotMG400(enable_wait_s=0)                 # третя спроба вдала
         assert attempts["n"] == 3
 
         class Dead(original):
@@ -182,10 +183,10 @@ def test_mg400_wait_polls_pose_until_target_reached():
     try:
         arm = DobotMG400(enable_wait_s=0)
         arm.poll_s = 0
-        arm.base_s, arm.mm_per_s_per_percent = 0, 1e9
+        arm.base_s, arm.mm_per_s_per_percent = 0, 1e9      # без справжнього очікування руху
         arm._dash.poses[:] = [(0, 0, 0, 0), (50, 50, -30, 0), (0, 0, 0, 0), (100.2, 200.4, -10.3, 5)]
-        arm.move_to(100, 200, -10, 0)
-        arm.wait()
+        arm.move_to(100, 200, -10, 0)              # відповідь-пакет не друкується й не падає
+        arm.wait()                                 # опитує 3 рази, поки не приїде
         assert arm._dash.poses == []
         assert arm.last_reply == "<feedback packet>"
     finally:
@@ -198,8 +199,8 @@ def test_mg400_wait_times_out_with_clear_message():
     try:
         arm = DobotMG400(enable_wait_s=0)
         arm.poll_s = 0
-        arm.base_s, arm.mm_per_s_per_percent = 0, 1e9
-        arm.move_to(100, 200, -10, 0)
+        arm.base_s, arm.mm_per_s_per_percent = 0, 1e9      # без справжнього очікування руху
+        arm.move_to(100, 200, -10, 0)              # GetPose завжди (5, 5, 5): рука «не їде»
         with pytest.raises(RuntimeError, match="не дійшла"):
             arm.wait(timeout=0.05)
     finally:
@@ -255,9 +256,9 @@ def test_mg400_wait_skips_zero_poses_and_errors_if_no_pose_ever_comes():
     try:
         arm = DobotMG400(enable_wait_s=0)
         arm.poll_s = 0
-        arm.base_s, arm.mm_per_s_per_percent = 0, 1e9
+        arm.base_s, arm.mm_per_s_per_percent = 0, 1e9      # без справжнього очікування руху
         arm.move_to(100, 200, -10, 0)
-        arm._dash.idle = (0.0, 0.0, 0.0, 0.0)
+        arm._dash.idle = (0.0, 0.0, 0.0, 0.0)      # як у логу: контролер віддає самі нулі
         with pytest.raises(RuntimeError, match="невідомо"):
             arm.wait(timeout=0.05)
     finally:
@@ -273,8 +274,8 @@ def test_mg400_wait_sleeps_estimated_move_time_before_checking_pose(monkeypatch)
         arm = A.DobotMG400(speed_percent=40, enable_wait_s=0)
         monkeypatch.setattr(A.time, "sleep", lambda s: sleeps.append(s))
         arm._dash.idle = (0.0, 0.0, -50.0, 0.0)
-        arm.move_to(0, 0, 0, 0)
-        arm.move_to(0, 0, -50, 0)
+        arm.move_to(0, 0, 0, 0)                     # перший рух: відстань невідома (300 мм)
+        arm.move_to(0, 0, -50, 0)                   # другий: 50 мм вниз
         arm.wait()
         assert sleeps[0] == pytest.approx(arm.base_s + 50 / (40 * arm.mm_per_s_per_percent))
     finally:
@@ -285,13 +286,21 @@ def test_arm_parks_aside_after_move_when_park_is_set(tmp_path):
     cal = RobotCalibration(corners=CAL.corners, z_board=-10.0, z_safe=40.0, discard=(250.0, 220.0), park=(100.0, 400.0))
     arm = DryRunArm(verbose=False)
     Mover(arm, cal).play(Move("C", parse_square("h2"), parse_square("e2")))
-    assert arm.log[-1] == ("move", 100.0, 400.0, 40.0)
+    assert arm.log[-1] == ("move", 100.0, 400.0, 40.0)         # останній рух: у «паркувальну» точку на z_safe
     path = tmp_path / "c.json"
     cal.save(str(path))
-    assert RobotCalibration.load(str(path)).park == (100.0, 400.0)   
+    assert RobotCalibration.load(str(path)).park == (100.0, 400.0)   # зберігається й читається з файлу
 
 
 def test_arm_does_not_park_when_park_is_not_set():
     arm = DryRunArm(verbose=False)
     Mover(arm, CAL).play(Move("C", parse_square("h2"), parse_square("e2")))
     assert arm.log[-1][1:3] == pytest.approx(CAL.square_xy(parse_square("e2")), abs=0.1)
+
+
+def test_play_tune_pattern_and_always_off(monkeypatch):
+    monkeypatch.setattr("xiangqi_robot.arm.time.sleep", lambda s: None)
+    arm = DryRunArm(verbose=False)
+    arm.play_tune([(0.1, 0.1), (0.5, 0.0)])
+    assert arm.log == [("buzzer", True), ("buzzer", False), ("buzzer", True), ("buzzer", False), ("buzzer", False)]
+    assert arm.log[-1] == ("buzzer", False)       # зумер у кінці вимкнено

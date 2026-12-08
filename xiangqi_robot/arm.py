@@ -108,6 +108,17 @@ class Arm:
         time.sleep(seconds)
         self.buzzer(False)
 
+    def play_tune(self, tune: Sequence[Tuple[float, float]]) -> None:
+        """Ритм зумера: список (скільки секунд пищить, скільки мовчить). Висоти тону зумер не змінює."""
+        try:
+            for on_s, off_s in tune:
+                self.buzzer(True)
+                time.sleep(on_s)
+                self.buzzer(False)
+                time.sleep(off_s)
+        finally:
+            self.buzzer(False)       # навіть після Ctrl+C зумер не лишається увімкненим
+
     def wait(self) -> None:
         """Дочекатися кінця всіх поставлених рухів."""
 
@@ -347,7 +358,7 @@ class DobotMG400(Arm):
 class Mover:
     """Перетворює Move на pick-and-place. Не знає, яка саме це рука."""
 
-    def __init__(self, arm: Arm, calib: RobotCalibration, grip_delay_s: float = 0.4) -> None:
+    def __init__(self, arm: Arm, calib: RobotCalibration, grip_delay_s: float = 1) -> None:
         self.arm, self.cal, self.delay = arm, calib, grip_delay_s
 
     # Після КОЖНОГО руху чекаємо, поки рука доїде. На MG400 кілька MovL підряд без очікування губляться
@@ -369,13 +380,13 @@ class Mover:
     def pick_and_place(self, src_xy: Tuple[float, float], dst_xy: Tuple[float, float]) -> None:
         self._above(src_xy)
         self._down(src_xy)
-        self.arm.wait()               # присоска вмикається лише коли рука вже ДОЇХАЛА до фігури
+        # self.arm.wait()               # присоска вмикається лише коли рука вже ДОЇХАЛА до фігури
         self.arm.suction(True)
         self._pause()                 # дати присосці схопити фігуру
         self._above(src_xy)           # піднімаємо над іншими фігурами
         self._above(dst_xy)
         self._down(dst_xy)
-        self.arm.wait()               # відпускаємо лише коли рука вже на місці призначення
+        # self.arm.wait()               # відпускаємо лише коли рука вже на місці призначення
         self.arm.suction(False)
         self._pause()                 # дати фігурі відпуститись
         self._above(dst_xy)

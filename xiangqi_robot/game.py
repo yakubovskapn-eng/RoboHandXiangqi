@@ -62,10 +62,12 @@ class XiangqiGame:
         start_fen: str = START_FEN,
         movetime_ms: Optional[int] = 1000,
         depth: Optional[int] = None,
+        hint_depth: Optional[int] = None,
     ):
         """
         robot_color - яким кольором грає рука (у сянці першими ходять червоні)
         movetime_ms / depth - сила гри, див. UCIEngine.best_move
+        hint_depth - глибина для підказки людині; не задано = така сама, як у руки
         """
         if robot_color not in (RED, BLACK):
             raise ValueError("robot_color має бути RED або BLACK")
@@ -74,6 +76,7 @@ class XiangqiGame:
         self.start_fen = start_fen
         self.movetime_ms = movetime_ms
         self.depth = depth
+        self.hint_depth = hint_depth
 
         self.board = Board.from_fen(start_fen)
         self.history: List[str] = []  # UCI-ходи від start_fen, передаються рушію
@@ -97,6 +100,18 @@ class XiangqiGame:
     @property
     def is_over(self) -> bool:
         return self.winner is not None
+
+    def result_text(self) -> str:
+        """Підсумок партії: хто переміг, на якому ході й чому."""
+        if self.winner is None:
+            return "Партія ще триває"
+        who = "рука" if self.winner == self.robot_color else "людина"
+        loser = BLACK if self.winner == RED else RED
+        plies = len(self.history)
+        where = (f"на ході {(plies + 1) // 2} (всього півходів: {plies}, останній {self.history[-1]})"
+                 if plies else "до першого ходу")
+        return (f"Кінець партії: перемогла {who} ({side_name(self.winner)}) {where}. "
+                f"У {side_name(loser)} немає легальних ходів: мат або пат (у сянці це поразка).")
 
     def legal_moves(self) -> List[str]:
         if self._legal is None:
@@ -173,6 +188,14 @@ class XiangqiGame:
         if uci not in self.legal_moves():
             raise RuntimeError(f"Рушій запропонував нелегальний хід {uci}")
         return self.board.move_from_uci(uci)
+
+    def suggest_human_move(self) -> Optional[str]:
+        """Підказка людині: найкращий хід за рушієм (UCI). Стан партії не змінюється."""
+        self._require(robot=False)
+        depth = self.hint_depth if self.hint_depth is not None else self.depth
+        return self.engine.best_move(
+            self.history, fen=self.start_fen, movetime_ms=self.movetime_ms, depth=depth
+        )
 
     def expected_colors_after(self, move: Move) -> List[List[int]]:
         """

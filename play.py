@@ -14,6 +14,7 @@
 """
 import argparse
 import sys
+import time
 from pathlib import Path
 
 from xiangqi_robot import (
@@ -28,6 +29,10 @@ from xiangqi_robot import (
     side_name,
 )
 from xiangqi_robot.arm import DobotMG400, DryRunArm, Mover, RobotCalibration
+
+# Ритми для зумера: (секунд пищить, секунд мовчить). Тон у зумера один, змінюється лише ритм.
+TUNE_WIN = [(0.12, 0.08)] * 4 + [(0.5, 0.0)]                         # швидко й радісно: ти-ти-ти-ти-тііі
+TUNE_LOSE = [(0.4, 0.35), (0.4, 0.35), (0.4, 0.35), (1.6, 0.0)]      # тун-тун-тун-туууун
 
 MOVER = None  # заповнюється в main(), якщо задано --arm dry/live
 
@@ -47,7 +52,9 @@ def execute_move(move):
     """
     print(f"   [рука] {move}  ({'взяття, спершу прибрати фігуру' if move.is_capture else 'тихий хід'})")
     if MOVER is not None:
+        t0 = time.time()
         MOVER.play(move)
+        print(f"   [рука] хід зайняв {time.time() - t0:.1f} с")
 
 
 def human_turn(game, use_camera):
@@ -96,6 +103,8 @@ def main():
     p.add_argument("--robot", choices=["red", "black"], default="black", help="колір руки")
     p.add_argument("--depth", type=int, help="глибина пошуку (3-6 слабше, для людини)")
     p.add_argument("--movetime", type=int, default=1000, help="час на хід у мс, якщо не задано --depth")
+    p.add_argument("--hint-depth", type=int, help="глибина для підказки людині (інакше така сама, як --depth)")
+    p.add_argument("--no-hint", action="store_true", help="не показувати людині підказку ходу")
     p.add_argument("--camera", action="store_true", help="читати хід людини з камери")
     p.add_argument("--camera-config", default="camera_settings.json", help="камера, розмір кадру й експозиція")
     p.add_argument("--corners", default="corners.json", help="кути дошки на кадрі (camera_test.py corners)")
@@ -144,6 +153,7 @@ def main():
                 robot_color=RED if args.robot == "red" else BLACK,
                 movetime_ms=args.movetime,
                 depth=args.depth,
+                hint_depth=args.hint_depth,
             )
             try:
                 while not game.is_over:
@@ -153,10 +163,14 @@ def main():
                     else:
                         if arm is not None:
                             arm.beep()      # сигнал: ваш хід (рука вже зробила хід і камера його підтвердила)
+                        if not args.no_hint:
+                            print(f"Підказка рушія: {game.suggest_human_move()}")
                         human_turn(game, args.camera)
             except GameOver:
                 pass
-            print(f"\n{game.board}\nКінець партії: перемогли {side_name(game.winner)}")
+            print(f"\n{game.board}\n{game.result_text()}")
+            if arm is not None:
+                arm.play_tune(TUNE_LOSE if game.winner == game.robot_color else TUNE_WIN)
             print("Ходи:", " ".join(game.history))
     finally:
         if CAMERA is not None:

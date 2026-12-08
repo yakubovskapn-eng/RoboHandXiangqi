@@ -148,3 +148,43 @@ def test_real_pikafish():
         move = game.plan_robot_move()
         assert move.uci in game.legal_moves()
         assert parse_square(move.uci[:2]) == move.from_sq
+
+
+def test_suggest_human_move_is_legal_and_keeps_state(engine):
+    game = XiangqiGame(engine, robot_color=BLACK, movetime_ms=50)
+    hint = game.suggest_human_move()
+    assert hint in game.legal_moves()
+    assert game.history == []           # підказка не змінює партію
+    game.human_move_uci(hint)
+    with pytest.raises(RuntimeError):   # тепер черга руки, підказка людині недоступна
+        game.suggest_human_move()
+
+
+def test_hint_depth_overrides_depth_for_hint_only(engine):
+    calls = []
+    real = engine.best_move
+    engine.best_move = lambda *a, **k: (calls.append(k.get("depth")), real(*a, **k))[1]
+    try:
+        game = XiangqiGame(engine, robot_color=BLACK, depth=3, hint_depth=9)
+        game.suggest_human_move()
+        game.human_move_uci("h2e2")
+        game.plan_robot_move()
+    finally:
+        del engine.best_move
+    assert calls == [9, 3]
+
+
+def test_result_text_names_winner(engine):
+    fen = "3k5/9/9/9/9/9/9/9/9/3RK4 b - - 0 1"       # чорним ходити нічим: перемогли червоні
+    human_wins = XiangqiGame(engine, robot_color=BLACK, start_fen=fen).result_text()
+    assert "перемогла людина (червоні)" in human_wins
+    robot_wins = XiangqiGame(engine, robot_color=RED, start_fen=fen).result_text()
+    assert "перемогла рука (червоні)" in robot_wins
+
+
+def test_result_text_after_moves(engine):
+    game = XiangqiGame(engine, robot_color=BLACK, depth=1)
+    assert game.result_text() == "Партія ще триває"
+    game.human_move_uci("h2e2")
+    game.winner = RED               # імітуємо кінець партії після одного півходу
+    assert "на ході 1 (всього півходів: 1, останній h2e2)" in game.result_text()
