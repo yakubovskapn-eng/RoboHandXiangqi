@@ -95,9 +95,6 @@ def test_full_piece_grid_consistency():
 
 @pytest.mark.parametrize("seed", range(5))
 def test_random_games_roundtrip(seed):
-    """
-    Випадкові партії
-    """
     rng = random.Random(seed)
     board = Board.start()
     checked = 0

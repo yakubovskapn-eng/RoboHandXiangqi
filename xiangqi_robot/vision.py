@@ -30,7 +30,6 @@ Point = Tuple[float, float]
 
 
 def homography_from_corners(corners: Sequence[Point]) -> np.ndarray:
-    """3x3 матриця: логічні (col,row) -> піксель. corners: a9, i9, i0, a0."""
     if len(corners) != 4:
         raise ValueError("Потрібно рівно 4 кути")
     src = np.float32([[0, 0], [COLS - 1, 0], [COLS - 1, ROWS - 1], [0, ROWS - 1]])
@@ -39,14 +38,12 @@ def homography_from_corners(corners: Sequence[Point]) -> np.ndarray:
 
 
 def grid_points(h: np.ndarray) -> np.ndarray:
-    """Масив (ROWS, COLS, 2) з пікселями всіх перетинів."""
     pts = np.float32([[c, r] for r in range(ROWS) for c in range(COLS)]).reshape(-1, 1, 2)
     out = cv2.perspectiveTransform(pts, h).reshape(ROWS, COLS, 2)
     return out
 
 
 def cell_radius(points: np.ndarray, r: int, c: int, factor: float = 0.38) -> int:
-    """Радіус області аналізу: частка відстані до сусіда."""
     p = points[r, c]
     dists = []
     if c + 1 < COLS:
@@ -62,13 +59,12 @@ def cell_radius(points: np.ndarray, r: int, c: int, factor: float = 0.38) -> int
 
 @dataclass
 class Features:
-    texture: np.ndarray  # (ROWS, COLS) розкид яскравості: фігура з ієрогліфом контрастніша за порожню клітинку
-    redness: np.ndarray  # (ROWS, COLS) наскільки «червоні» найчервоніші пікселі (R мінус середнє G і B)
-    brightness: np.ndarray  # (ROWS, COLS) середня яскравість: світлий диск фігури яскравіший за дошку й напис «річка»
+    texture: np.ndarray
+    redness: np.ndarray
+    brightness: np.ndarray
 
 
 def extract_features(frame_bgr: np.ndarray, points: np.ndarray) -> Features:
-    """Для кожного перетину: контрастність і червоність у колі всередині фігури."""
     gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY).astype(np.float32)
     b, g, r_ch = [frame_bgr[..., i].astype(np.float32) for i in range(3)]
     redc = r_ch - (g + b) / 2
@@ -83,7 +79,7 @@ def extract_features(frame_bgr: np.ndarray, points: np.ndarray) -> Features:
             x0, x1 = int(max(0, x - rad)), int(min(width, x + rad + 1))
             y0, y1 = int(max(0, y - rad)), int(min(height, y + rad + 1))
             if x1 <= x0 or y1 <= y0:
-                continue  # перетин поза кадром
+                continue
             yy, xx = np.mgrid[y0:y1, x0:x1]
             mask = (xx - x) ** 2 + (yy - y) ** 2 <= rad ** 2
             if not mask.any():
@@ -96,12 +92,12 @@ def extract_features(frame_bgr: np.ndarray, points: np.ndarray) -> Features:
 
 @dataclass
 class Calibration:
-    texture_threshold: float # вище: клітинка зайнята
-    red_threshold: float # вище: фігура червона (серед зайнятих)
-    brightness_threshold: float # вище: світлий диск фігури (відсікає напис «річка»); -1 = вимкнено
-    occupancy_gap: float # >0: зайняті й порожні чисто розділяються
-    color_gap: float # >0: червоні й чорні чисто розділяються
-    color_accuracy: float # частка стартових фігур з правильним кольором
+    texture_threshold: float
+    red_threshold: float
+    brightness_threshold: float
+    occupancy_gap: float
+    color_gap: float
+    color_accuracy: float
     # Індивідуальний «рівень порожньої клітинки» зі стартового фото (None там, де стояла фігура).
     # Потрібен, бо на дошці є клітинки з написами/лініями (річка, палац), де порожньо, але контраст
     # вищий за загальний поріг. Для них поріг = власний рівень + margin.
@@ -117,7 +113,6 @@ class Calibration:
 
 
 def calibrate_on_start(features: Features, board: Board | None = None) -> Calibration:
-    """Підбирає пороги за фото стартової позиції"""
     board = board or Board.start()
     truth = np.array(board.colors())
     tex, red = features.texture, features.redness
@@ -130,13 +125,10 @@ def calibrate_on_start(features: Features, board: Board | None = None) -> Calibr
     black_high = float(np.percentile(red[truth == BLACK], 95))
     red_thr = (red_low + black_high) / 2
 
-    # Яскравість: відсікає темні написи на дошці (річка), які дають високу контрастність.
     b_low = float(np.percentile(features.brightness[truth != NO_PIECE], 5))
     b_high = float(np.percentile(features.brightness[truth == NO_PIECE], 95))
     bright_thr = (b_low + b_high) / 2 if b_low > b_high else -1.0
 
-    # Індивідуальні рівні порожніх клітинок: найконтрастніша порожня клітинка (напис «річка»)
-    # не повинна визначатися зайнятою, навіть якщо вона вища за 95-й процентиль.
     empty_mask = truth == NO_PIECE
     base = np.where(empty_mask, tex, np.nan)
     margin = max(3.0, 0.35 * (occ_low - float(np.median(tex[empty_mask]))))
@@ -151,11 +143,10 @@ def calibrate_on_start(features: Features, board: Board | None = None) -> Calibr
 
 
 def classify(features: Features, cal: Calibration) -> np.ndarray:
-    """Карта кольорів (ROWS, COLS): 0 порожньо, 1 червоні, 2 чорні."""
     out = np.zeros((ROWS, COLS), dtype=int)
     thr = np.full((ROWS, COLS), cal.texture_threshold, dtype=np.float32)
     if cal.empty_texture is not None:
-        base = np.array(cal.empty_texture, dtype=np.float32)  # None -> nan
+        base = np.array(cal.empty_texture, dtype=np.float32)
         thr = np.where(np.isnan(base), thr, np.maximum(thr, base + cal.margin))
     occupied = (features.texture > thr) & (features.brightness > cal.brightness_threshold)
     is_red = features.redness > cal.red_threshold
@@ -169,7 +160,6 @@ def to_list(colors: np.ndarray) -> List[List[int]]:
 
 
 def draw_overlay(frame_bgr: np.ndarray, points: np.ndarray, colors: np.ndarray) -> np.ndarray:
-    """Копія кадру з кружками: червоний = червона фігура, синій = чорна, сірий = порожньо."""
     img = frame_bgr.copy()
     palette = {NO_PIECE: (170, 170, 170), RED: (0, 0, 255), BLACK: (255, 80, 0)}
     for r in range(ROWS):

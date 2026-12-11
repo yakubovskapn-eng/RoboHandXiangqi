@@ -40,9 +40,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from xiangqi_robot import Move, parse_square  # noqa: E402
-from xiangqi_robot.arm import DobotMG400, DryRunArm, Mover, RobotCalibration  # noqa: E402
-from xiangqi_robot.board import COLS, ROWS  # noqa: E402
+from xiangqi_robot import Move, parse_square
+from xiangqi_robot.arm import DobotMG400, DryRunArm, Mover, RobotCalibration
+from xiangqi_robot.board import COLS, ROWS
 
 REACH_MIN, REACH_MAX = 150.0, 400.0
 
@@ -60,7 +60,6 @@ def load_calib(path: str) -> RobotCalibration:
 
 
 def report(cal: RobotCalibration) -> bool:
-    """Друкує зведення й повертає True, якщо все виглядає правдоподібно."""
     ok = True
     radii = []
     for r in range(ROWS):
@@ -106,7 +105,6 @@ def make_arm(args):
 
 
 def _add_timing(arm) -> None:
-    """Друкує, скільки секунд забирає кожна дія руки: так видно, де йде час (відправка команди чи очікування)."""
     t_start = time.time()
     arm.trace = True
     for name in ("move_to", "wait", "suction"):
@@ -185,7 +183,7 @@ def main() -> None:
             arm.wait()
         finally:
             arm.close()
-    else:  # goto
+    else:
         arm = make_arm(args)
         try:
             for name in args.squares:

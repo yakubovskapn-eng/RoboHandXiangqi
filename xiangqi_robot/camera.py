@@ -18,7 +18,6 @@ DEFAULTS = {"cam": 0, "width": 1920, "height": 1080, "exposure": None}
 
 
 def load_settings(path: str = "camera_settings.json") -> dict:
-    """Налаштування з файлу поверх значень за замовчуванням."""
     cfg = dict(DEFAULTS)
     if Path(path).exists():
         cfg.update(json.loads(Path(path).read_text(encoding="utf-8")))
@@ -26,15 +25,13 @@ def load_settings(path: str = "camera_settings.json") -> dict:
 
 
 def set_exposure(cap: "cv2.VideoCapture", exposure) -> None:
-    """Ручна експозиція; exposure=None залишає автоматичну."""
     if exposure is None:
         return
-    cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 0.25)    # 0.25 = вручну в DirectShow
+    cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 0.25)
     cap.set(cv2.CAP_PROP_EXPOSURE, exposure)
 
 
 def open_camera(index: int, width: int, height: int, exposure=None, tries: int = 3) -> "cv2.VideoCapture":
-    """Відкриває камеру й перевіряє, що вона віддає кадр потрібного розміру."""
     backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
     cap = None
     for _ in range(tries):
@@ -66,9 +63,6 @@ def open_camera(index: int, width: int, height: int, exposure=None, tries: int =
 
 
 def wait_stable(read, accept, errors, ignore=None, same_needed=3, interval=0.4, timeout=None, on_error=print):
-    """Знімає кадри, доки та сама позиція не повториться same_needed разів підряд (руки в кадрі немає), і тоді
-    пробує її прийняти: accept(colors). Якщо accept кидає виняток з `errors`, чекає далі (людина може поправити
-    фігури); після timeout секунд кидає цей виняток. Позицію `ignore` (ходу ще не було) пропускає мовчки."""
     last, same, shown, start = None, 0, None, time.time()
     while True:
         colors = read()
@@ -87,13 +81,6 @@ def wait_stable(read, accept, errors, ignore=None, same_needed=3, interval=0.4, 
 
 
 class BoardCamera:
-    """Знімає дошку й повертає карту кольорів 10x9 (0 порожньо, 1 червоні, 2 чорні) для гри.
-
-    Потрібні файли від tools/camera_test.py: corners.json (кути дошки на кадрі) і calibration.json
-    (пороги за фото стартової позиції: `camera_test.py check start.jpg`). Камера й експозиція беруться з
-    camera_settings.json. Якщо змінилось світло, експозиція чи положення камери, ці файли треба зробити заново.
-    """
-
     def __init__(self, cfg: dict, corners_file: str = "corners.json", calib_file: str = "calibration.json",
                  overlay_out: str = "overlay_last.jpg") -> None:
         for name in (corners_file, calib_file):

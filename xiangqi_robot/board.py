@@ -18,12 +18,17 @@ FILES = "abcdefghi"
 
 
 def color_of(piece: str) -> int:
-    """
-    Колір фігури: великі літери червоні, малі чорні
-    """
     if piece == EMPTY:
         return NO_PIECE
     return RED if piece.isupper() else BLACK
+
+
+def flip_square(sq: Square) -> Square:
+    return ROWS - 1 - sq[0], COLS - 1 - sq[1]
+
+
+def flip_colors(grid):
+    return [list(reversed(row)) for row in reversed(grid)]
 
 
 def square_name(sq: Square) -> str:
@@ -58,10 +63,6 @@ class Move:
 
 
 class Board:
-    """
-    Позиція: сітка 10x9 літер фігур +чия черга ('w' червоні, 'b' чорні)
-    """
-
     def __init__(self, grid: List[List[str]], side_to_move: str = "w"):
         if len(grid) != ROWS or any(len(row) != COLS for row in grid):
             raise ValueError("Дошка має бути 10 рядів x 9 стовпців")
@@ -120,18 +121,12 @@ class Board:
         return Board(self.grid, self.side_to_move)
 
     def colors(self) -> List[List[int]]:
-        """
-        Карта кольорів (0 порожньо, 1 червоні, 2 чорні)
-        """
         return [[color_of(ch) for ch in row] for row in self.grid]
 
     def side_color(self) -> int:
         return RED if self.side_to_move == "w" else BLACK
 
     def move_from_uci(self, uci: str) -> Move:
-        """
-        Хід у форматі рушія ("h2e2") -> Move з фігурою і взятою фігурою з цієї позиції
-        """
         if len(uci) != 4:
             raise ValueError(f"Невірний UCI-хід: {uci!r}")
         frm, to = parse_square(uci[:2]), parse_square(uci[2:])
@@ -141,9 +136,6 @@ class Board:
         return Move(piece=piece, from_sq=frm, to_sq=to, captured=self.piece_at(to))
 
     def apply(self, move: Move) -> "Board":
-        """
-        Нова позиція після ходу (без перевірки правил)
-        """
         new = self.copy()
         (r1, c1), (r2, c2) = move.from_sq, move.to_sq
         new.grid[r2][c2] = new.grid[r1][c1]

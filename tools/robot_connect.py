@@ -38,7 +38,7 @@ def main() -> int:
 
     step("імпорт dobot_api")
     try:
-        from dobot_api import DobotApiDashboard  # type: ignore
+        from dobot_api import DobotApiDashboard
         print("OK")
     except ImportError:
         print("НЕ ВИЙШЛО.\n  Покладіть dobot_api.py у корінь проєкту (посилання у верхньому описі).")
@@ -48,7 +48,7 @@ def main() -> int:
     try:
         dash = DobotApiDashboard(args.ip, 29999)
         print("OK")
-    except Exception as err:  # noqa: BLE001
+    except Exception as err:
         print(f"НЕ ВИЙШЛО ({err}).\n  Увімкніть TCP/IP secondary development у DobotStudio Pro.")
         return 1
 
@@ -61,7 +61,7 @@ def main() -> int:
                 print("OK ->", getattr(dash, name)())
             else:
                 print(f"- {name}: немає в цій версії dobot_api (нормально)")
-    except Exception as err:  # noqa: BLE001
+    except Exception as err:
         print(f"НЕ ВИЙШЛО ({err})")
         return 1
     finally:

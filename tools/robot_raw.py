@@ -17,8 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from xiangqi_robot import parse_square  # noqa: E402
-from xiangqi_robot.arm import DobotMG400, RobotCalibration  # noqa: E402
+from xiangqi_robot import parse_square
+from xiangqi_robot.arm import DobotMG400, RobotCalibration
 
 
 def main() -> None:

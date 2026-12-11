@@ -12,12 +12,10 @@ from .rules import is_valid_move
 
 
 class MoveDetectionError(ValueError):
-    """
-    Хід не вдалося визначити хибне розпізнавання, рука в кадрі, кілька змін
-    """
+    pass
 
 
-Change = Tuple[Square, int, int]#клітинка, колір до, після
+Change = Tuple[Square, int, int]
 
 
 def _check_shape(grid: Sequence[Sequence], name: str) -> None:
@@ -26,9 +24,6 @@ def _check_shape(grid: Sequence[Sequence], name: str) -> None:
 
 
 def diff_colors(before: Sequence[Sequence[int]], after: Sequence[Sequence[int]]) -> List[Change]:
-    """
-    Список клітинок, на яких колір змінився
-    """
     _check_shape(before, "before")
     _check_shape(after, "after")
     return [
@@ -42,9 +37,6 @@ def diff_colors(before: Sequence[Sequence[int]], after: Sequence[Sequence[int]])
 def detect_squares(
     before: Sequence[Sequence[int]], after: Sequence[Sequence[int]]
 ) -> Tuple[Square, Square, bool]:
-    """
-    Знаходить (звідки, куди, чи було взяття) за двома картами кольорів
-    """
     changes = diff_colors(before, after)
 
     if not changes:
@@ -82,12 +74,6 @@ def detect_squares(
 
 
 def detect_move(board: Board, after_colors: Sequence[Sequence[int]], check_rules: bool = True) -> Move:
-    """
-    Хід, що перевів 'board' у стан 'after_colors'
-
-    check_rules=True додатково перевіряє, що фігура так може піти за правилами,
-    і що ходить правильна сторона
-    """
     before_colors = board.colors()
     frm, to, is_capture = detect_squares(before_colors, after_colors)
 
@@ -106,11 +92,6 @@ def detect_move(board: Board, after_colors: Sequence[Sequence[int]], check_rules
 
 
 def detect_move_from_pieces(before: Board, after: Board, check_rules: bool = True) -> Move:
-    """
-    Те саме, але cv повернув повну сітку фігур (типи розпізнано).\
-
-    Додатково перевіряється, що на клітинці призначення стоїть саме та фігура, яка пішла.
-    """
     move = detect_move(before, after.colors(), check_rules=check_rules)
     arrived = after.piece_at(move.to_sq)
     if arrived != move.piece:

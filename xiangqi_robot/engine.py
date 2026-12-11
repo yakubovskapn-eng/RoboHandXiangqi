@@ -30,9 +30,7 @@ DEFAULT_EXE = "pikafish.exe" if IS_WINDOWS else "pikafish"
 
 
 class EngineError(RuntimeError):
-    """
-    Рушій не знайдено, він впав, не відповів вчасно або повідомив про помилку
-    """
+    pass
 
 
 def find_engine(path: Optional[Union[str, Path]] = None) -> Path:
@@ -50,14 +48,6 @@ def find_engine(path: Optional[Union[str, Path]] = None) -> Path:
 
 
 class UCIEngine:
-    """
-    Обгортка над UCI-рушієм.
-
-        with UCIEngine() as engine:
-            engine.new_game()
-            move = engine.best_move(["h2e2"], movetime_ms=1000)   # -> "h9g7"
-    """
-
     def __init__(
         self,
         path: Optional[Union[str, Path]] = None,
@@ -66,15 +56,10 @@ class UCIEngine:
         hash_mb: int = 64,
         timeout: float = 10.0,
     ):
-        """
-        command - готова команда запуску замість path (використовується в тестах
-        для фейкового рушія: [sys.executable, "fake_engine.py"])
-        timeout - скільки секунд чекати відповіді на службові команди
-        """
         if command is None:
             exe = find_engine(path)
             command = [str(exe)]
-            cwd = str(exe.parent)  # щоб рушій знайшов pikafish.nnue поруч із собою
+            cwd = str(exe.parent)
         else:
             cwd = None
 
@@ -96,7 +81,7 @@ class UCIEngine:
             raise EngineError(f"Не вдалося запустити рушій {command}: {err}") from err
 
         self.timeout = timeout
-        self.log: List[str] = []  # останні рядки від рушія, для діагностики
+        self.log: List[str] = []
         self._lines: "queue.Queue[Optional[str]]" = queue.Queue()
         # Окремий потік читає stdout, щоб можна було чекати з таймаутом
         # (readline() сам по собі блокується назавжди, якщо рушій завис)
@@ -114,13 +99,12 @@ class UCIEngine:
         # щоб помилка з мережею з'явилась при запуску програми, а не посеред партії.
         self.best_move(depth=1)
 
-    # ---------- низький рівень ----------
 
     def _reader(self) -> None:
         assert self._proc.stdout is not None
         for line in self._proc.stdout:
             self._lines.put(line.rstrip("\r\n"))
-        self._lines.put(None)  # рушій закрив вивід (завершився)
+        self._lines.put(None)
 
     def _send(self, cmd: str) -> None:
         if self._proc.poll() is not None:
@@ -140,7 +124,6 @@ class UCIEngine:
         if line is None:
             raise EngineError(self._death_message())
         self.log = (self.log + [line])[-50:]
-        # Pikafish повідомляє про проблеми (наприклад, з nnue) рядками "info string ERROR: ..."
         if line.startswith("info string ERROR"):
             raise EngineError(self._death_message())
         return line
@@ -155,7 +138,6 @@ class UCIEngine:
                 return lines
 
     def _death_message(self) -> str:
-        # Дочитати, що рушій встиг написати перед смертю
         try:
             while True:
                 line = self._lines.get(timeout=0.2)
@@ -171,7 +153,6 @@ class UCIEngine:
                     "що й бінарник.")
         return "Рушій завершився або повідомив про помилку:\n  " + "\n  ".join(errors) + hint
 
-    # ---------- команди ----------
 
     def set_option(self, name: str, value) -> None:
         self._send(f"setoption name {name} value {value}")
@@ -181,9 +162,6 @@ class UCIEngine:
         self._read_until("readyok")
 
     def new_game(self) -> None:
-        """
-        Викликати перед кожною новою партією
-        """
         self._send("ucinewgame")
         self.wait_ready()
 
@@ -200,13 +178,6 @@ class UCIEngine:
         movetime_ms: Optional[int] = 1000,
         depth: Optional[int] = None,
     ) -> Optional[str]:
-        """
-        Найкращий хід у позиції 'fen' після ходів 'moves'.
-        Повертає UCI-хід ("h2e2") або None, якщо ходів немає (мат/пат).
-
-        Сила гри: depth=3..6 - слабо/помірно, movetime_ms=1000+ - дуже сильно.
-        Якщо задано depth, movetime_ms ігнорується.
-        """
         self._position(moves, fen)
         if depth is not None:
             self._send(f"go depth {depth}")
@@ -221,11 +192,6 @@ class UCIEngine:
         return parts[1]
 
     def legal_moves(self, moves: Sequence[str] = (), fen: str = START_FEN) -> List[str]:
-        """
-        Усі ПОВНІСТЮ легальні ходи (з урахуванням шаху, зв'язок, «літаючого генерала»).
-        Використовує команду 'go perft 1', яку рушій виконує миттєво.
-        Порожній список - сторона, що ходить, програла (у сянці пат теж поразка).
-        """
         self._position(moves, fen)
         self._send("go perft 1")
         result = []
@@ -235,7 +201,6 @@ class UCIEngine:
                 result.append(head)
         return result
 
-    # ---------- завершення ----------
 
     def close(self) -> None:
         if self._proc.poll() is None:

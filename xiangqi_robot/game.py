@@ -29,20 +29,12 @@ from .move_detection import MoveDetectionError, detect_move, diff_colors
 
 
 class GameOver(Exception):
-    """
-    Партія закінчилась: у сторони, що ходить, немає легальних ходів
-    """
-
     def __init__(self, winner: int):
         self.winner = winner
         super().__init__(f"Партію завершено, перемогли {side_name(winner)}")
 
 
 class RobotMoveMismatch(MoveDetectionError):
-    """
-    Після ходу руки камера бачить не ту позицію, яку очікували
-    """
-
     def __init__(self, move: Move, wrong: List[Square]):
         self.move = move
         self.wrong_squares = wrong
@@ -63,12 +55,8 @@ class XiangqiGame:
         movetime_ms: Optional[int] = 1000,
         depth: Optional[int] = None,
         hint_depth: Optional[int] = None,
+        hint_movetime_ms: Optional[int] = None,
     ):
-        """
-        robot_color - яким кольором грає рука (у сянці першими ходять червоні)
-        movetime_ms / depth - сила гри, див. UCIEngine.best_move
-        hint_depth - глибина для підказки людині; не задано = така сама, як у руки
-        """
         if robot_color not in (RED, BLACK):
             raise ValueError("robot_color має бути RED або BLACK")
         self.engine = engine
@@ -77,17 +65,17 @@ class XiangqiGame:
         self.movetime_ms = movetime_ms
         self.depth = depth
         self.hint_depth = hint_depth
+        self.hint_movetime_ms = hint_movetime_ms
 
         self.board = Board.from_fen(start_fen)
-        self.history: List[str] = []  # UCI-ходи від start_fen, передаються рушію
-        self.moves: List[Move] = []   # ті самі ходи з інформацією про фігури
+        self.history: List[str] = []
+        self.moves: List[Move] = []
         self.winner: Optional[int] = None
         self._legal: Optional[List[str]] = None
 
         engine.new_game()
         self._update_game_over()
 
-    # ---------- стан ----------
 
     @property
     def side_to_move(self) -> int:
@@ -102,7 +90,6 @@ class XiangqiGame:
         return self.winner is not None
 
     def result_text(self) -> str:
-        """Підсумок партії: хто переміг, на якому ході й чому."""
         if self.winner is None:
             return "Партія ще триває"
         who = "рука" if self.winner == self.robot_color else "людина"
@@ -119,7 +106,6 @@ class XiangqiGame:
         return self._legal
 
     def _update_game_over(self) -> None:
-        # У сянці немає нічиєї через пат: хто не може ходити, той програв
         if not self.legal_moves():
             self.winner = RED if self.side_to_move == BLACK else BLACK
 
@@ -132,27 +118,18 @@ class XiangqiGame:
 
     def _require(self, robot: bool) -> None:
         if self.is_over:
-            raise GameOver(self.winner)  # type: ignore[arg-type]
+            raise GameOver(self.winner)
         if robot != self.robot_to_move:
             who = "руки" if self.robot_to_move else "людини"
             raise RuntimeError(f"Зараз черга {who}")
 
-    # ---------- хід людини ----------
 
     def human_move(self, after_colors: Sequence[Sequence[int]]) -> Move:
-        """
-        Карта кольорів з камери (10x9: 0 порожньо, 1 червоні, 2 чорні) -> хід людини.
-        Кидає MoveDetectionError, якщо хід не розпізнано або він нелегальний;
-        стан партії тоді не змінюється, можна попросити людину виправити і зняти кадр ще раз.
-        """
         self._require(robot=False)
         move = detect_move(self.board, after_colors)
         return self._accept_human(move)
 
     def human_move_uci(self, uci: str) -> Move:
-        """
-        Те саме, але хід введено текстом (ручний режим без камери, налагодження)
-        """
         self._require(robot=False)
         try:
             move = self.board.move_from_uci(uci)
@@ -171,18 +148,13 @@ class XiangqiGame:
         self._push(move)
         return move
 
-    # ---------- хід руки ----------
 
     def plan_robot_move(self) -> Move:
-        """
-        Питає рушій, який хід зробити. Стан партії ще НЕ змінюється:
-        спочатку рука виконує хід, потім confirm_robot_move.
-        """
         self._require(robot=True)
         uci = self.engine.best_move(
             self.history, fen=self.start_fen, movetime_ms=self.movetime_ms, depth=self.depth
         )
-        if uci is None:  # не має статися: кінець гри ловиться раніше
+        if uci is None:
             self._update_game_over()
             raise GameOver(self.winner if self.winner is not None else 3 - self.robot_color)
         if uci not in self.legal_moves():
@@ -190,26 +162,23 @@ class XiangqiGame:
         return self.board.move_from_uci(uci)
 
     def suggest_human_move(self) -> Optional[str]:
-        """Підказка людині: найкращий хід за рушієм (UCI). Стан партії не змінюється."""
         self._require(robot=False)
-        depth = self.hint_depth if self.hint_depth is not None else self.depth
+        if self.hint_depth is not None:
+            depth, movetime = self.hint_depth, self.movetime_ms
+        elif self.hint_movetime_ms is not None:
+            depth, movetime = None, self.hint_movetime_ms
+        else:
+            depth, movetime = self.depth, self.movetime_ms
         return self.engine.best_move(
-            self.history, fen=self.start_fen, movetime_ms=self.movetime_ms, depth=depth
+            self.history, fen=self.start_fen, movetime_ms=movetime, depth=depth
         )
 
     def expected_colors_after(self, move: Move) -> List[List[int]]:
-        """
-        Яку карту кольорів має побачити камера після виконання ходу
-        """
         return self.board.apply(move).colors()
 
     def confirm_robot_move(
         self, move: Move, after_colors: Optional[Sequence[Sequence[int]]] = None
     ) -> None:
-        """
-        Зарахувати хід руки. Якщо передано кадр камери, спершу звіряє його з очікуваним;
-        при розбіжності кидає RobotMoveMismatch (у ньому список клітинок, які треба поправити).
-        """
         self._require(robot=True)
         if after_colors is not None:
             wrong = [sq for sq, _, _ in diff_colors(self.expected_colors_after(move), after_colors)]
@@ -217,12 +186,8 @@ class XiangqiGame:
                 raise RobotMoveMismatch(move, wrong)
         self._push(move)
 
-    # ---------- інше ----------
 
     def undo(self) -> Move:
-        """
-        Скасувати останній хід (наприклад, якщо розпізнали неправильно)
-        """
         if not self.moves:
             raise RuntimeError("Немає ходів для скасування")
         last = self.moves.pop()

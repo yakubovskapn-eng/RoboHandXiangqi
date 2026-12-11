@@ -35,7 +35,7 @@ def engine():
 def test_engine_handshake_and_legal_moves(engine):
     assert engine.name == "FakeEngine"
     moves = engine.legal_moves()
-    assert len(moves) == 44  # у початковій позиції сянці 44 ходи
+    assert len(moves) == 44
     assert "h2e2" in moves and "b0c2" in moves
 
 
@@ -65,7 +65,7 @@ def test_human_then_robot_turn(engine):
     assert game.robot_to_move
 
     robot = game.plan_robot_move()
-    assert game.history == ["h2e2"]           # план ще не змінює стан
+    assert game.history == ["h2e2"]
     game.confirm_robot_move(robot, game.expected_colors_after(robot))
     assert game.history == ["h2e2", robot.uci]
     assert not game.robot_to_move
@@ -79,29 +79,26 @@ def test_robot_plays_first_as_red(engine):
 
 
 def test_human_move_exposing_flying_general_is_rejected(engine):
-    # Червона тура на e1 закриває генералів. За rules.py тура може піти вбік,
-    # але тоді генерали «дивляться» один на одного - хід нелегальний.
     fen = "4k4/9/9/9/9/9/9/9/4R4/4K4 w - - 0 1"
     game = XiangqiGame(engine, robot_color=BLACK, start_fen=fen)
     after = game.board.apply(game.board.move_from_uci("e1a1")).colors()
     with pytest.raises(MoveDetectionError, match="нелегальний"):
         game.human_move(after)
-    assert game.history == []                  # стан не зіпсовано
-    game.human_move_uci("e1e8")                # а вздовж вертикалі можна
+    assert game.history == []
+    game.human_move_uci("e1e8")
 
 
 def test_robot_mismatch_reports_squares(engine):
     game = XiangqiGame(engine, robot_color=RED, depth=1)
     move = game.plan_robot_move()
-    wrong = game.board.colors()                 # рука нічого не зробила
+    wrong = game.board.colors()
     with pytest.raises(RobotMoveMismatch) as info:
         game.confirm_robot_move(move, wrong)
     assert set(info.value.wrong_squares) == {move.from_sq, move.to_sq}
-    assert game.robot_to_move                    # хід не зараховано
+    assert game.robot_to_move
 
 
 def test_checkmate_detected(engine):
-    # Чорний генерал d9 під шахом від тури d0, на e9 не можна - «літаючий генерал»
     fen = "3k5/9/9/9/9/9/9/9/9/3RK4 b - - 0 1"
     game = XiangqiGame(engine, robot_color=BLACK, start_fen=fen)
     assert game.is_over and game.winner == RED
@@ -119,9 +116,6 @@ def test_wrong_side_and_undo(engine):
 
 
 def test_full_game_loop(engine):
-    """
-    Імітація: «людину» теж грає рушій, камера ідеальна. Партія не ламається.
-    """
     game = XiangqiGame(engine, robot_color=BLACK, depth=1)
     for _ in range(60):
         if game.is_over:
@@ -154,9 +148,9 @@ def test_suggest_human_move_is_legal_and_keeps_state(engine):
     game = XiangqiGame(engine, robot_color=BLACK, movetime_ms=50)
     hint = game.suggest_human_move()
     assert hint in game.legal_moves()
-    assert game.history == []           # підказка не змінює партію
+    assert game.history == []
     game.human_move_uci(hint)
-    with pytest.raises(RuntimeError):   # тепер черга руки, підказка людині недоступна
+    with pytest.raises(RuntimeError):
         game.suggest_human_move()
 
 
@@ -175,7 +169,7 @@ def test_hint_depth_overrides_depth_for_hint_only(engine):
 
 
 def test_result_text_names_winner(engine):
-    fen = "3k5/9/9/9/9/9/9/9/9/3RK4 b - - 0 1"       # чорним ходити нічим: перемогли червоні
+    fen = "3k5/9/9/9/9/9/9/9/9/3RK4 b - - 0 1"
     human_wins = XiangqiGame(engine, robot_color=BLACK, start_fen=fen).result_text()
     assert "перемогла людина (червоні)" in human_wins
     robot_wins = XiangqiGame(engine, robot_color=RED, start_fen=fen).result_text()
@@ -186,5 +180,5 @@ def test_result_text_after_moves(engine):
     game = XiangqiGame(engine, robot_color=BLACK, depth=1)
     assert game.result_text() == "Партія ще триває"
     game.human_move_uci("h2e2")
-    game.winner = RED               # імітуємо кінець партії після одного півходу
+    game.winner = RED
     assert "на ході 1 (всього півходів: 1, останній h2e2)" in game.result_text()

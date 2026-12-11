@@ -10,14 +10,13 @@ import pytest
 cv2 = pytest.importorskip("cv2")
 np = pytest.importorskip("numpy")
 
-from xiangqi_robot import Board, Move, detect_move, parse_square, vision  # noqa: E402
-from xiangqi_robot.board import COLS, ROWS  # noqa: E402
+from xiangqi_robot import Board, Move, detect_move, parse_square, vision
+from xiangqi_robot.board import COLS, ROWS
 
-CORNERS = [(430, 150), (1500, 190), (1560, 930), (360, 880)]  #a9, i9, i0, a0 у кадрі 1920x1080
+CORNERS = [(430, 150), (1500, 190), (1560, 930), (360, 880)]
 
 
 def render(board: Board, noise: int = 0) -> np.ndarray:
-    """Дошка у «плоскому» вигляді 900x1000, потім перспектива в кадр 1920x1080."""
     step, margin = 100, 50
     flat = np.full((ROWS * step, COLS * step + 100, 3), (120, 170, 215), np.uint8)
     for r in range(ROWS):
@@ -69,7 +68,7 @@ def test_move_recognized_from_image():
 
 
 def test_capture_recognized_from_image():
-    board = Board.from_fen("4k4/9/9/9/4p4/9/4R4/9/9/3K5 w - - 0 1") #R e3 бере p e5? (e5 - чорна піхота)
+    board = Board.from_fen("4k4/9/9/9/4p4/9/4R4/9/9/3K5 w - - 0 1")
     move = Move("R", parse_square("e3"), parse_square("e5"), "p")
     start, pts, cal = setup()
     colors = vision.classify(vision.extract_features(render(board.apply(move), 8), pts), cal)
@@ -78,7 +77,6 @@ def test_capture_recognized_from_image():
 
 
 def _with_river_text(img: np.ndarray, pts: np.ndarray, r: int, c: int) -> np.ndarray:
-    """Темні штрихи в порожній клітинці: імітація напису «річка» на дошці."""
     out = img.copy()
     x, y = pts[r, c]
     for dx in range(-22, 23, 11):
@@ -88,7 +86,6 @@ def _with_river_text(img: np.ndarray, pts: np.ndarray, r: int, c: int) -> np.nda
 
 
 def test_empty_cell_with_printed_text_is_not_a_piece():
-    """Регресія: напис «річка» на порожній клітинці e5 не має сприйматися як фігура."""
     start = Board.start()
     pts = vision.grid_points(vision.homography_from_corners(CORNERS))
     img = _with_river_text(render(start, 8), pts, 5, 4)

@@ -10,8 +10,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from xiangqi_robot.board import START_FEN, Board  # noqa: E402
-from xiangqi_robot.rules import pseudo_legal_moves  # noqa: E402
+from xiangqi_robot.board import START_FEN, Board
+from xiangqi_robot.rules import pseudo_legal_moves
 
 
 def legal_moves(board):
@@ -19,8 +19,6 @@ def legal_moves(board):
     for frm, to in pseudo_legal_moves(board):
         move = board.move_from_uci(_uci(frm, to))
         after = board.apply(move)
-        # Хід нелегальний, якщо суперник після нього може взяти нашого генерала
-        # (сюди ж входить «літаючий генерал»: у rules.py генерал б'є генерала по вертикалі)
         king = "K" if board.side_to_move == "w" else "k"
         if not any(after.piece_at(t) == king for _, t in pseudo_legal_moves(after)):
             result.append(move)

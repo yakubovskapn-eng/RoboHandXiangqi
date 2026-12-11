@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from xiangqi_robot import (  # noqa: E402
+from xiangqi_robot import (
     Board,
     Move,
     MoveDetectionError,
@@ -28,10 +28,6 @@ SEED = 2026
 
 
 def play_game(seed):
-    """
-    Випадкова партія ходів.
-    Повертає список: дошка, хід, після
-    """
     rng = random.Random(seed)
     board = Board.start()
     samples = []

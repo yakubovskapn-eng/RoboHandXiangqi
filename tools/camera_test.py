@@ -29,12 +29,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import cv2  # noqa: E402
-import numpy as np  # noqa: E402
+import cv2
+import numpy as np
 
-from xiangqi_robot import Board, MoveDetectionError, detect_move  # noqa: E402
-from xiangqi_robot import vision  # noqa: E402
-from xiangqi_robot.camera import load_settings, open_camera  # noqa: E402
+from xiangqi_robot import Board, MoveDetectionError, detect_move
+from xiangqi_robot import vision
+from xiangqi_robot.camera import load_settings, open_camera
 
 CORNER_NAMES = ["a9 (верхній лівий, бік чорних)", "i9 (верхній правий)",
                 "i0 (нижній правий, бік червоних)", "a0 (нижній лівий)"]
@@ -173,7 +173,6 @@ def cmd_move(args) -> None:
 
 
 def cmd_timing(args) -> None:
-    """Скільки секунд іде на відкриття камери і на кожен кадр (камера лишається відкритою)."""
     cfg = load_settings(args.camera_config)
     t = time.time()
     cap = open_camera(cfg["cam"], cfg["width"], cfg["height"], cfg["exposure"])
@@ -188,7 +187,6 @@ def cmd_timing(args) -> None:
 
 
 def cmd_preview(args) -> None:
-    """Живе відео у вікні. Якщо задано --start, малює, що програма бачить на клітинках."""
     cap = open_camera(args.cam, args.width, args.height, args.exposure)
     points = cal = None
     if args.start:

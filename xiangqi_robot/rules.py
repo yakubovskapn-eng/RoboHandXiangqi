@@ -17,9 +17,6 @@ def _in_palace(sq: Square, red: bool) -> bool:
 
 
 def _count_between(board: Board, a: Square, b: Square) -> int:
-    """
-    Кількість фігур строго між двома клітинками на одній лінії
-    """
     (r1, c1), (r2, c2) = a, b
     if r1 == r2:
         step = 1 if c2 > c1 else -1
@@ -46,7 +43,6 @@ def is_valid_move(board: Board, frm: Square, to: Square) -> bool:
     dr, dc = r2 - r1, c2 - c1
 
     if kind == "K":
-        # «Літаючий генерал»: генерал бере генерала по відкритій вертикалі
         if target != EMPTY and target.upper() == "K" and c1 == c2:
             return _count_between(board, frm, to) == 0
         return abs(dr) + abs(dc) == 1 and _in_palace(to, red)
@@ -54,14 +50,14 @@ def is_valid_move(board: Board, frm: Square, to: Square) -> bool:
     if kind == "A":
         return abs(dr) == 1 and abs(dc) == 1 and _in_palace(to, red)
 
-    if kind == "B":  # слон: 2 по діагоналі, "око" вільне, не переходить річку
+    if kind == "B":
         if abs(dr) != 2 or abs(dc) != 2:
             return False
         if board.grid[r1 + dr // 2][c1 + dc // 2] != EMPTY:
             return False
         return r2 >= 5 if red else r2 <= 4
 
-    if kind == "N":  # кінь: Г-подібний хід, "нога" вільна
+    if kind == "N":
         if (abs(dr), abs(dc)) == (2, 1):
             leg = (r1 + dr // 2, c1)
         elif (abs(dr), abs(dc)) == (1, 2):
@@ -73,13 +69,13 @@ def is_valid_move(board: Board, frm: Square, to: Square) -> bool:
     if kind == "R":
         return (dr == 0 or dc == 0) and _count_between(board, frm, to) == 0
 
-    if kind == "C":  # гармата: ходить як тура, б'є через рівно одну фігуру-екран
+    if kind == "C":
         if not (dr == 0 or dc == 0):
             return False
         between = _count_between(board, frm, to)
         return between == 0 if target == EMPTY else between == 1
 
-    if kind == "P":  # пішак: вперед; після річки ще й убік
+    if kind == "P":
         forward = -1 if red else 1
         crossed = r1 <= 4 if red else r1 >= 5
         if dr == forward and dc == 0:
@@ -90,9 +86,6 @@ def is_valid_move(board: Board, frm: Square, to: Square) -> bool:
 
 
 def pseudo_legal_moves(board: Board) -> Iterator[Tuple[Square, Square]]:
-    """
-    Усі ходи сторони
-    """
     side = board.side_color()
     for r in range(ROWS):
         for c in range(COLS):
